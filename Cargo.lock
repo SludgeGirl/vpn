@@ -196,6 +196,7 @@ dependencies = [
  "dotenvy",
  "http",
  "log",
+ "rand",
  "sqlx",
  "tokio",
  "tower",

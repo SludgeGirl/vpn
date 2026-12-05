@@ -33,10 +33,7 @@ pub struct Expiry(pub DateTime<Utc>);
 
 impl Expiry {
     pub fn is_expired(&self) -> bool {
-        if self.0 <= Utc::now() {
-            return true;
-        }
-        false
+        self.0 <= Utc::now()
     }
 
     pub fn keep_alive(&mut self) {

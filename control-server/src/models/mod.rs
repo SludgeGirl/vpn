@@ -41,10 +41,10 @@ pub enum UserLevel {
     Admin,
 }
 
-impl TryFrom<&str> for UserLevel {
-    type Error = std::fmt::Error;
+impl core::str::FromStr for UserLevel {
+    type Err = std::fmt::Error;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "user" => Ok(UserLevel::User),
             "admin" => Ok(UserLevel::Admin),
@@ -64,6 +64,6 @@ impl<'r> sqlx::Decode<'r, sqlx::Any> for UserLevel {
         value: <sqlx::Any as sqlx::Database>::ValueRef<'r>,
     ) -> Result<Self, sqlx::error::BoxDynError> {
         let value = <&str as Decode<Any>>::decode(value)?;
-        Ok(value.try_into()?)
+        Ok(value.parse()?)
     }
 }

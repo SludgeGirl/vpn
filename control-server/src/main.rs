@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use axum::{Router, routing::get};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 use chrono::Utc;
 use sqlx::{
     Any, AnyPool, Pool,
@@ -21,16 +24,16 @@ use tracing::debug;
 use tracing_subscriber::EnvFilter;
 
 use crate::{
-    handlers::create_server,
+    handlers::{create_server, keep_alive_server},
     middleware::user_middleware,
     models::User,
-    servers::{Expiry, Server},
+    servers::Server,
 };
 
 type AppStateType = Arc<AppState>;
 
 struct AppState {
-    pub issued_servers: RwLock<Vec<Arc<Server>>>,
+    pub issued_servers: RwLock<Vec<Arc<RwLock<Server>>>>,
     pub db_pool: Pool<Any>,
 }
 
@@ -66,17 +69,24 @@ async fn main() {
 
     let state = AppState::new(pool);
     let server = Server::default();
-    state.issued_servers.write().unwrap().push(Arc::new(server));
+    println!("Created server: {:?}", server);
+    state
+        .issued_servers
+        .write()
+        .unwrap()
+        .push(Arc::new(RwLock::new(server)));
 
     let state = Arc::new(state);
     let internal_state = state.clone();
     let check_expiry = task::spawn(async move {
-        let mut interval = interval(Duration::from_mins(5));
+        // let mut interval = interval(Duration::from_mins(5));
+        let mut interval = interval(Duration::from_secs(5));
 
         loop {
             interval.tick().await;
             debug!("Checking servers expiry");
             internal_state.issued_servers.write().unwrap().pop_if(|s| {
+                let s = s.read().unwrap();
                 debug!(
                     "Checking if server is expired: {} - {}",
                     s.expiry.0,
@@ -89,6 +99,7 @@ async fn main() {
 
     let authenticated_routes = Router::new()
         .route("/create-server", get(create_server))
+        .route("/keep-alive/{server_id}", post(keep_alive_server))
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
             user_middleware,

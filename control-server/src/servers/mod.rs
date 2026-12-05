@@ -3,9 +3,11 @@ use log::debug;
 use rand::{RngExt, distr::Alphanumeric, rngs::StdRng};
 use std::time::Duration;
 
+#[derive(Debug)]
 pub struct Server {
     pub id: String,
     pub expiry: Expiry,
+    pub cloud_server_id: String,
 }
 
 impl Default for Server {
@@ -15,6 +17,7 @@ impl Default for Server {
         Self {
             id: server_id,
             expiry: Default::default(),
+            cloud_server_id: "".to_string(),
         }
     }
 }
@@ -25,6 +28,7 @@ impl Drop for Server {
     }
 }
 
+#[derive(Debug)]
 pub struct Expiry(pub DateTime<Utc>);
 
 impl Expiry {
@@ -33,6 +37,10 @@ impl Expiry {
             return true;
         }
         false
+    }
+
+    pub fn keep_alive(&mut self) {
+        self.0 = Utc::now() + Duration::from_mins(30);
     }
 }
 

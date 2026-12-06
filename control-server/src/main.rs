@@ -2,6 +2,7 @@ mod handlers;
 mod middleware;
 mod models;
 mod servers;
+mod vps_api;
 
 use std::{
     env,
@@ -27,20 +28,22 @@ use crate::{
     middleware::user_middleware,
     models::User,
     servers::Server,
+    vps_api::{Api, VpsApi, ovh_cloud::OvhCloud},
 };
 
-type AppStateType = Arc<AppState>;
+type AppStateType<T> = Arc<AppState<T>>;
 
-struct AppState {
+struct AppState<T: VpsApi> {
     pub issued_servers: RwLock<Vec<Arc<RwLock<Server>>>>,
     pub db_pool: Pool<Any>,
+    pub api: RwLock<Api<T>>,
 }
 
-impl AppState {
-    fn new(pool: Pool<Any>) -> Self {
+impl<T: VpsApi> AppState<T> {
         AppState {
             issued_servers: Default::default(),
             db_pool: pool,
+            api: RwLock::new(Api::new(api)),
         }
     }
 }
@@ -66,7 +69,10 @@ async fn main() {
     sqlx::migrate!("./migrations").run(&pool).await.unwrap();
     add_user(&pool).await;
 
-    let state = AppState::new(pool);
+    let state = AppState::new(
+        pool,
+        OvhCloud::new(String::new(), String::new(), String::new(), String::new()),
+    );
     let server = Server::default();
     println!("Created server: {:?}", server);
     state
@@ -115,7 +121,7 @@ async fn main() {
 
 async fn add_user(pool: &AnyPool) {
     let user = User::default();
-    let id = sqlx::query(
+    let _ = sqlx::query(
         r#"insert into users (user_key, api_key, user_level)
         values ( ?1, ?2, ?3 )"#,
     )
@@ -126,12 +132,4 @@ async fn add_user(pool: &AnyPool) {
     .await
     .unwrap()
     .last_insert_id();
-
-    let meow: User = sqlx::query_as(r#"select * from users where id = ?1"#)
-        .bind(id)
-        .fetch_one(pool)
-        .await
-        .unwrap();
-
-    println!("user: {:?}", meow);
 }

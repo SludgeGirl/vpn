@@ -5,14 +5,14 @@ use axum::{
 use http::StatusCode;
 use log::debug;
 
-use crate::{AppStateType, models::User};
+use crate::{AppStateType, models::User, vps_api::VpsApi};
 
 pub async fn create_server(Extension(user): Extension<User>) -> String {
     format!("{:?}", user).to_string()
 }
 
-pub async fn keep_alive_server(
-    State(state): State<AppStateType>,
+pub async fn keep_alive_server<T: VpsApi>(
+    State(state): State<AppStateType<T>>,
     Path(server_id): Path<String>,
 ) -> StatusCode {
     debug!("Iterating servers to find: {server_id}");

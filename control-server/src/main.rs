@@ -1,3 +1,4 @@
+mod config;
 mod handlers;
 mod middleware;
 mod models;
@@ -14,6 +15,7 @@ use axum::{
     Router,
     routing::{get, post},
 };
+use clap::Parser;
 use sqlx::{
     Any, AnyPool, Pool,
     any::{AnyPoolOptions, install_default_drivers},
@@ -24,6 +26,7 @@ use tracing::debug;
 use tracing_subscriber::EnvFilter;
 
 use crate::{
+    config::{Config, cli::Args},
     handlers::{create_server, keep_alive_server},
     middleware::user_middleware,
     models::User,
@@ -36,13 +39,24 @@ type AppStateType<T> = Arc<AppState<T>>;
 struct AppState<T: VpsApi> {
     pub issued_servers: RwLock<Vec<Arc<RwLock<Server>>>>,
     pub db_pool: Pool<Any>,
+    pub config: Config,
     pub api: RwLock<Api<T>>,
 }
 
 impl<T: VpsApi> AppState<T> {
+    fn new(pool: Pool<Any>, api: T) -> Self {
+        let config: Config = ::config::Config::builder()
+            .add_source(::config::File::with_name("example/meow").required(false))
+            .add_source(Args::parse())
+            .build()
+            .unwrap()
+            .try_deserialize()
+            .expect("Invalid config");
+
         AppState {
             issued_servers: Default::default(),
             db_pool: pool,
+            config,
             api: RwLock::new(Api::new(api)),
         }
     }
